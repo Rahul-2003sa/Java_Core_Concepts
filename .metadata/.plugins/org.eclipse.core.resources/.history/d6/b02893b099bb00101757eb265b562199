@@ -1,0 +1,91 @@
+package com.example.demo.Controller;
+
+import java.util.List;
+import java.util.stream.Collectors; // <-- ADD THIS IMPORT
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import com.example.demo.dto.AssignmentResponse;
+import com.example.demo.dto.AssignmentDetailResponse; // <-- ADD THIS DTO
+import com.example.demo.model.Assignment;
+import com.example.demo.model.Device;
+import com.example.demo.model.License;
+import com.example.demo.repository.AssignmentRepository;
+import com.example.demo.repository.DeviceRepository;
+import com.example.demo.repository.LicenseRepository;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/dashboard/assignments")
+@CrossOrigin(origins = "http://localhost:5173")
+@RequiredArgsConstructor
+public class AssignmentController {
+    private final AssignmentRepository assignmentRepository;
+    private final DeviceRepository deviceRepository;
+    private final LicenseRepository licenseRepository;
+
+    /**
+     * Helper method to convert Entity -> DTO
+     * We do this here since you don't have a service layer.
+     */
+    private AssignmentDetailResponse convertToDetailResponse(Assignment assignment) {
+        return new AssignmentDetailResponse(
+            assignment.getAssignmentId(),
+            assignment.getDate(), // We are using LocalDate
+            assignment.getDevice().getDeviceId(),
+            // Assumes Device has getDeviceName()
+            assignment.getLicense().getLicenseKey(),
+            assignment.getLicense().getSoftwareName()
+        );
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/assign")
+    public ResponseEntity<?> assignDevice(@RequestBody AssignmentResponse request) { ... }
+
+    @PreAuthorize("hasAnyRole('ADMIN','ENGINEER','AUDITOR')")
+    @GetMapping("/devices/{deviceid}")
+    public ResponseEntity<List<AssignmentDetailResponse>> getAssignmentsByDevice(@PathVariable String deviceid) {
+        List<Assignment> assignments = assignmentRepository.findByDevice_DeviceId(deviceid);
+        List<AssignmentDetailResponse> dtoList = assignments.stream()
+            .map(this::convertToDetailResponse)
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(dtoList);
+    }
+
+    
+    @PreAuthorize("hasAnyRole('ADMIN','ENGINEER','AUDITOR')")
+    @GetMapping("/all")
+    public ResponseEntity<List<AssignmentDetailResponse>> getAllAssignments() {
+        
+        // ✅ FIX 3: Solves the N+1 problem
+        // 1. Fetch all data in ONE query using the new repository method.
+        List<Assignment> assignments = assignmentRepository.findAllWithDetails();
+        
+        // 2. Convert the list of Entities to a list of DTOs.
+        List<AssignmentDetailResponse> responseList = assignments.stream()
+                .map(this::convertToDetailResponse) // Use our helper
+                .collect(Collectors.toList());
+                
+        return ResponseEntity.ok(responseList);
+    }
+
+    // (Your other endpoints also have the N+1 problem and should be
+    // converted to DTOs in the same way)
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/devices/{deviceid}")
+    public ResponseEntity<List<Assignment>> getDeviceAssignments(@PathVariable String deviceid) {
+        // WARNING: This endpoint still has the N+1 problem.
+        return ResponseEntity.ok(assignmentRepository.findByDevice_DeviceId(deviceid));
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/license/{licenseKey}")
+    public ResponseEntity<List<Assignment>> getLicenseAssignments(@PathVariable String licenseKey) {
+        // WARNING: This endpoint still has the N+1 problem.
+        return ResponseEntity.ok(assignmentRepository.findByLicense_LicenseKey(licenseKey));
+    }
+}

@@ -1,0 +1,133 @@
+package com.example.demo.Controller;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize; // Make sure this is imported
+import org.springframework.web.bind.annotation.*;
+
+import com.example.demo.dto.AssignmentResponse;
+import com.example.demo.dto.AssignmentDetailResponse;
+import com.example.demo.model.Assignment;
+import com.example.demo.model.Device;
+import com.example.demo.model.License;
+import com.example.demo.repository.AssignmentRepository;
+import com.example.demo.repository.DeviceRepository;
+import com.example.demo.repository.LicenseRepository;
+
+import jakarta.transaction.Transactional; // ✅ IMPORT THIS
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/dashboard/assignments")
+@CrossOrigin(origins = "http://localhost:5173")
+@RequiredArgsConstructor
+public class AssignmentController {
+
+    private final AssignmentRepository assignmentRepository;
+    private final DeviceRepository deviceRepository;
+    private final LicenseRepository licenseRepository;
+
+    // ✅ Helper method
+    private AssignmentDetailResponse convertToDetailResponse(Assignment assignment) {
+        // ✅ Added null checks to prevent errors if data is incomplete
+        if (assignment == null || assignment.getDevice() == null || assignment.getLicense() == null) {
+            return null;
+        }
+        return new AssignmentDetailResponse(
+            assignment.getAssignmentId(),
+            assignment.getDate(),
+            assignment.getDevice().getDeviceId(),
+            assignment.getLicense().getLicenseKey(),
+            assignment.getLicense().getSoftwareName()
+        );
+    }
+
+    // ✅ Assign license to device
+    @PreAuthorize("hasAuthority('ADMIN')") // ✅ FIXED: hasRole -> hasAuthority
+    @PostMapping("/assign")
+    @Transactional // ✅ ADDED: Ensures this is an all-or-nothing database operation
+    public ResponseEntity<?> assignDevice(@RequestBody AssignmentResponse request) {
+        Device device = deviceRepository.findById(request.getDeviceId())
+                .orElseThrow(() -> new RuntimeException("Device not found: " + request.getDeviceId()));
+
+        // ✅ CRITICAL FIX: Use findByLicenseKey, not findById
+        License license = licenseRepository.findByLicenseKey(request.getLicenseKey())
+                .orElseThrow(() -> new RuntimeException("License not found: " + request.getLicenseKey()));
+
+        if (assignmentRepository.existsByDeviceAndLicense(device, license)) {
+            return ResponseEntity.badRequest().body("Already Assigned");
+        }
+
+        Assignment assign = new Assignment();
+        assign.setDevice(device);
+        assign.setLicense(license);
+        assign.setDate(request.getDate());
+
+        Assignment savedAssignment = assignmentRepository.save(assign);
+        return ResponseEntity.ok(convertToDetailResponse(savedAssignment));
+    }
+
+    // ✅ Fetch all assignments
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/all")
+    public ResponseEntity<List<AssignmentDetailResponse>> getAllAssignments() {
+        List<Assignment> assignments = assignmentRepository.findAllWithDetails();
+        List<AssignmentDetailResponse> responseList = assignments.stream()
+                .map(this::convertToDetailResponse)
+                .filter(java.util.Objects::nonNull) // ✅ Added to filter out potential nulls
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(responseList);
+    }
+
+    // ✅ Fetch assignments for a specific device
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/devices/{deviceId}")
+    public ResponseEntity<List<AssignmentDetailResponse>> getAssignmentsByDevice(@PathVariable String deviceId) {
+        List<Assignment> assignments = assignmentRepository.findByDevice_DeviceId(deviceId);
+        List<AssignmentDetailResponse> dtoList = assignments.stream()
+                .map(this::convertToDetailResponse)
+                .filter(java.util.Objects::nonNull) // ✅ Added to filter out potential nulls
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(dtoList);
+    }
+    
+    // ✅ Fetch devices assigned to a specific license
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/license/{licenseKey}/devices")
+    public ResponseEntity<List<AssignmentDetailResponse>> getDevicesByLicense(@PathVariable String licenseKey) {
+        List<Assignment> assignments = assignmentRepository.findByLicense_LicenseKey(licenseKey);
+
+        List<AssignmentDetailResponse> responseList = assignments.stream()
+                .map(this::convertToDetailResponse) // ✅ Re-used helper method for consistency
+                .filter(java.util.Objects::nonNull) // ✅ Added to filter out potential nulls
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(responseList);
+    }
+
+    // ⭐️ --- CRITICAL: ADDED THIS ENTIRE METHOD --- ⭐️
+    // ✅ Un-assign license from device
+    @PreAuthorize("hasAuthority('ADMIN')") // ✅ Only Admins can un-assign
+    @DeleteMapping("/remove")
+    @Transactional // ✅ Ensures this is an all-or-nothing database operation
+    public ResponseEntity<?> unassignDevice(
+            @RequestParam String deviceId, 
+            @RequestParam String licenseKey) { // ✅ Use licenseKey to match the frontend
+        
+        Device device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new RuntimeException("Device not found: " + deviceId));
+        
+        License license = licenseRepository.findByLicenseKey(licenseKey)
+                .orElseThrow(() -> new RuntimeException("License not found: " + licenseKey));
+        
+        // Find the specific assignment linking the two
+        Assignment assignment = assignmentRepository.findByDeviceAndLicense(device, license)
+                .orElseThrow(() -> new RuntimeException("Assignment not found for this device and license"));
+
+        assignmentRepository.delete(assignment);
+        
+        return ResponseEntity.ok().body("Assignment removed successfully");
+    }
+}

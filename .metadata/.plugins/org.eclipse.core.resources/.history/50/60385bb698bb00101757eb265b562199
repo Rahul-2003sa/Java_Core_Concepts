@@ -1,0 +1,51 @@
+package com.example.demo.Controller;
+
+import com.example.demo.dto.LicenseResponse;
+import com.example.demo.model.License;
+import com.example.demo.service.LicenseService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize; // Make sure this is imported
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@CrossOrigin("http://localhost:5173")
+@RequestMapping("/api/dashboard")
+@RequiredArgsConstructor
+public class LicenseController {
+
+    private final LicenseService licenseService;
+
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER')") // ✅ FIXED: hasRole -> hasAuthority
+    @PostMapping("/licenses/Addlicense")
+    public ResponseEntity<?> addLicense(@RequestBody LicenseResponse request) {
+        return licenseService.addLicense(request);
+    }
+
+    @PreAuthorize("hasAuthority('ADMIN')") // ✅ FIXED: hasRole -> hasAuthority
+    @PutMapping("/licenses/update/{Id}")
+    public ResponseEntity<?> updateLicense(@PathVariable String Id, @RequestBody LicenseResponse request) {
+        return licenseService.updateLicense(Id, request);
+    }
+
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    // ✅ FIXED: Responds to both paths. The frontend looks for '/all'.
+    @GetMapping({"/licenses/AllLicenses", "/licenses/all"}) 
+    public ResponseEntity<List<LicenseResponse>> getAllLicenses() {
+        return licenseService.getAllLicenses();
+    }
+    
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/licenses/{Id}")
+    public ResponseEntity<?> getLicenseById(@PathVariable String Id) {
+        return licenseService.getLicenseById(Id);
+    }
+
+    // ✅ FIXED: Added security. Assuming all authenticated users can see this.
+    @PreAuthorize("isAuthenticated()") 
+    @GetMapping("/licenses/latestss")
+    public List<LicenseResponse> getLatestLicenses() {
+        return licenseService.getLatestLicenses();
+    }
+}

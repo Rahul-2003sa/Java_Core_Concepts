@@ -1,0 +1,41 @@
+package com.example.demo.service;
+
+import com.example.demo.model.AuditLog;
+import com.example.demo.repository.AuditLogRepository;
+import com.example.demo.repository.Userrepository;
+// ... (other imports)
+import org.springframework.data.domain.PageRequest; // New Import
+import org.springframework.data.domain.Pageable; // New Import
+import org.springframework.data.domain.Sort; // Existing Import
+
+// ... (class definition and other methods)
+
+    // --- Retrieval for Navbar Recent Logs (Updated) ---
+
+    /**
+     * Fetches the most recent 'limit' number of audit logs using Pageable.
+     */
+    public List<Map<String, Object>> getRecentAuditLogs(Long userId, String role, int limit) {
+        
+        // 1. Define the sorting criteria (Timestamp descending)
+        Sort sort = Sort.by(Sort.Direction.DESC, "timestamp");
+        
+        // 2. Create the Pageable object (Page 0, Size = limit, sorted)
+        // Spring Data JPA uses the size property of Pageable as the LIMIT.
+        Pageable pageable = PageRequest.of(0, limit, sort);
+        
+        List<AuditLog> recentLogs;
+
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            // Admin: Find all logs using the Pageable limit
+            recentLogs = auditLogRepository.findAllBy(pageable);
+        } else {
+            // Engineer/Auditor: Find logs by user ID using the Pageable limit
+            recentLogs = auditLogRepository.findAllByUserId(userId, pageable);
+        }
+
+        // Convert and enrich for frontend
+        return mapLogsToFrontend(recentLogs);
+    }
+
+// ... (rest of the file)

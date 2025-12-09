@@ -1,0 +1,84 @@
+import static org.junit.Assert.*;
+import org.junit.*;
+
+import java.io.*;
+
+public class EmpTest {
+
+    private Clerk clerk;
+    private Developer dev;
+    private Tester tester;
+    private Manager manager;
+
+    private static ByteArrayOutputStream outContent;
+
+    // Runs ONCE before all tests (class-level setup)
+    @BeforeClass
+    public static void setupBeforeClass() {
+        System.out.println(">>> BeforeClass: Runs once before all tests");
+        outContent = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(outContent));
+    }
+
+    // Runs BEFORE EACH test (fresh setup)
+    @Before
+    public void setUp() {
+        System.out.println(">> Before: Runs before each test");
+        clerk = new Clerk(101, "Alice", 25, 20000);
+        dev = new Developer(102, "Bob", 30, 50000);
+        tester = new Tester(103, "Charlie", 28, 30000);
+        manager = new Manager(104, "David", 40, 80000);
+        outContent.reset(); // clear output buffer before each test
+    }
+
+    @Test
+    public void testClerkRaiseSalary() {
+        clerk.raisesalary(5000);
+        assertEquals(25000, clerk.salary, 0.01);
+    }
+
+    @Test
+    public void testDeveloperRaiseSalary() {
+        dev.raisesalary(10000);
+        assertEquals(60000, dev.salary, 0.01);
+    }
+
+    @Test
+    public void testTesterRaiseSalary() {
+        tester.raisesalary(3000);
+        assertEquals(33000, tester.salary, 0.01);
+    }
+
+    @Test
+    public void testManagerRaiseSalary() {
+        manager.raisesalary(20000);
+        assertEquals(100000, manager.salary, 0.01);
+    }
+
+    @Test
+    public void testDisplayOutputsCorrectInfo() {
+        clerk.display();
+        String output = outContent.toString();
+        assertTrue(output.contains("Alice"));
+        assertTrue(output.contains("Clerk"));
+    }
+
+    // Ignored test (not executed)
+    @Ignore("This feature is not implemented yet")
+    @Test
+    public void testFutureFeature() {
+        fail("This test should be ignored");
+    }
+
+    // Runs AFTER EACH test
+    @After
+    public void tearDown() {
+        System.out.println("<< After: Runs after each test");
+    }
+
+    // Runs ONCE after all tests
+    @AfterClass
+    public static void cleanupAfterClass() {
+        System.out.println("<<< AfterClass: Runs once after all tests");
+    }
+}

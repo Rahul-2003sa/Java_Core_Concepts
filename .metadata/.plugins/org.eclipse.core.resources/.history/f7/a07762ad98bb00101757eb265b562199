@@ -1,0 +1,55 @@
+package com.example.demo.Controller;
+
+import com.example.demo.model.SoftwareVersion;
+import com.example.demo.service.SoftwareVersionService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize; // ✅ IMPORT THIS
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/software") // ✅ ADDED '/api' prefix for consistency
+@RequiredArgsConstructor
+@CrossOrigin(origins = "http://localhost:5173") // ✅ ADDED CrossOrigin
+public class SoftwareVersionController {
+
+    private final SoftwareVersionService softwareVersionService;
+
+    // ➕ Add or Update Software Version
+    @PostMapping("/add/{userId}/{deviceId}")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ENGINEER')") // ✅ ADDED security
+    public ResponseEntity<String> addSoftwareVersion(
+            @PathVariable Long userId,
+            @PathVariable String deviceId,
+            @RequestBody SoftwareVersion version) {
+
+        String message = softwareVersionService.saveSoftwareVersion(userId, deviceId, version);
+        return ResponseEntity.ok(message);
+    }
+
+    // 📋 Get all software versions
+    @GetMapping("/all")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ENGINEER', 'AUDITOR')") // ✅ ADDED security
+    public ResponseEntity<List<SoftwareVersion>> getAll() {
+        return ResponseEntity.ok(softwareVersionService.getAllVersions());
+    }
+
+    // 📋 Get versions by Device ID
+    @GetMapping("/device/{deviceId}")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ENGINEER', 'AUDITOR')") // ✅ ADDED security
+    public ResponseEntity<List<SoftwareVersion>> getByDevice(@PathVariable String deviceId) {
+        return ResponseEntity.ok(softwareVersionService.getByDeviceId(deviceId));
+    }
+
+    // 💊 Check device software health
+    @GetMapping("/health/{userId}/{deviceId}")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'ENGINEER')") // ✅ ADDED security
+    public ResponseEntity<String> checkHealth(
+            @PathVariable Long userId,
+            @PathVariable String deviceId) {
+
+        return ResponseEntity.ok(softwareVersionService.checkDeviceHealth(userId, deviceId));
+    }
+}

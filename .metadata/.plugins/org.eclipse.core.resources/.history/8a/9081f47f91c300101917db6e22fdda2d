@@ -1,0 +1,19 @@
+package com.example.demo.repository;
+
+
+import com.example.demo.model.AuditLog;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+
+public interface AuditLogRepository extends JpaRepository<AuditLog, Integer> {
+
+    // Spring Data JPA automatically implements this: finds top N, ordered by timestamp descending
+    List<AuditLog> findTopByOrderByTimestampDesc(int limit);
+    
+    // (Optional, for better Engineer/Auditor performance)
+    List<AuditLog> findTopByUserIdOrderByTimestampDesc(Long userId, int limit);
+}

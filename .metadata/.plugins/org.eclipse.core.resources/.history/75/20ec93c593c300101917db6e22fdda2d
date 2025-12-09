@@ -1,0 +1,102 @@
+package com.example.demo.service;
+
+import com.example.demo.model.User;
+import com.example.demo.repository.Userrepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional; // Added for transactional safety
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class AdminService {
+
+    private final Userrepository userRepository;
+    private final AuditLogService auditLogService; // ⬅️ INJECTED AUDIT LOG SERVICE
+
+    // --- Retrieval Methods (No logging needed as they don't change state) ---
+
+    // ✅ Get all engineers
+    public ResponseEntity<List<User>> getAllEngineers() {
+        List<User> engineers = userRepository.findByRole(User.Role.ENGINEER);
+        return ResponseEntity.ok(engineers);
+    }
+
+    // ✅ Get all auditors
+    public ResponseEntity<List<User>> getAllAuditors() {
+        List<User> auditors = userRepository.findByRole(User.Role.AUDITOR);
+        return ResponseEntity.ok(auditors);
+    }
+
+    // --- Modification Methods (Audit Logging Required) ---
+
+    /**
+     * Deletes an Engineer and logs the action.
+     * @param userId The ID of the Engineer to delete.
+     * @param adminId The ID of the Admin performing the action (Crucial for logging).
+     * @return Success message.
+     */
+    @Transactional
+    public String deleteEngineer(Integer userId, Long adminId) { // Added adminId parameter
+        User userToDelete = userRepository.findById(userId)
+            .orElseThrow(() -> new RuntimeException("Engineer not found with ID: " + userId));
+
+        if (userToDelete.getRole() != User.Role.ENGINEER) {
+            throw new RuntimeException("User is not an engineer!");
+        }
+
+        // 1. Perform the primary action
+        userRepository.delete(userToDelete);
+        
+        // 2. Audit the action
+        auditLogService.logAction(
+            adminId, // The ID of the admin who performed the action
+            "USER", 
+            userToDelete.getUserId().toString(), 
+            "DELETE",
+            Map.of("targetRole", "ENGINEER", "targetEmail", userToDelete.getEmail())
+        );
+
+        return "Engineer deleted successfully!";
+    }
+
+
+    /**
+     * Deletes an Auditor and logs the action.
+     * @param userId The ID of the Auditor to delete.
+     * @param adminId The ID of the Admin performing the action (Crucial for logging).
+     * @return Success response.
+     */
+    @Transactional
+    public ResponseEntity<?> deleteAuditor(Integer userId, Long adminId) { // Added adminId parameter
+        Optional<User> userOpt = userRepository.findById(userId);
+        
+        if (userOpt.isEmpty()) {
+             return ResponseEntity.badRequest().body("Auditor not found with ID: " + userId);
+        }
+
+        User userToDelete = userOpt.get();
+        
+        if (userToDelete.getRole() != User.Role.AUDITOR) {
+            return ResponseEntity.badRequest().body("Auditor not found with ID: " + userId);
+        }
+        
+        // 1. Perform the primary action
+        userRepository.delete(userToDelete);
+        
+        // 2. Audit the action
+        auditLogService.logAction(
+            adminId, // The ID of the admin who performed the action
+            "USER", 
+            userToDelete.getUserId().toString(), 
+            "DELETE",
+            Map.of("targetRole", "AUDITOR", "targetEmail", userToDelete.getEmail())
+        );
+        
+        return ResponseEntity.ok("Auditor deleted successfully!");
+    }
+}

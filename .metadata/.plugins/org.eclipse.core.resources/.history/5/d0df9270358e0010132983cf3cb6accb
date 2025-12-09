@@ -1,0 +1,25 @@
+package coverage;
+
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import Demo.App;
+
+
+public class AppTest {
+
+    String input1 = "noon"; 
+    String input2 = "WOW"; 
+    String input3 = "BOB"; 
+    String input4 = "MAN"; 
+    App app = new App();
+    boolean expected=true;
+
+    @Test
+    public void isPalindromeTest() {
+        assertTrue(app.isPalindrome(input1)); 
+        assertTrue(app.isPalindrome(input2)); 
+        assertTrue(app.isPalindrome(input3)); 
+        
+    
+    }
+}

@@ -1,0 +1,20 @@
+package com.example.demo.repository;
+
+import com.example.demo.model.AuditLog;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+
+public interface AuditLogRepository extends JpaRepository<AuditLog, Integer> {
+
+    /**
+     * Finds the top 'limit' logs ordered by timestamp in descending order (most recent first).
+     * Used for Admins (who see all logs) in the navbar feed.
+     */
+    List<AuditLog> findTopByOrderByTimestampDesc(int limit);
+
+    /**
+     * Finds the top 'limit' logs for a specific user ID, ordered by timestamp descending.
+     * Used for Engineers (who see only their own logs) in the navbar feed.
+     */
+    List<AuditLog> findTopByUserIdOrderByTimestampDesc(Long userId, int limit);
+}

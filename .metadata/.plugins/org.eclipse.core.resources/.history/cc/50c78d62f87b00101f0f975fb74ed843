@@ -1,0 +1,48 @@
+package abc;
+
+class Chrome extends Thread{
+	 private volatile boolean paused = false;
+
+	    public void pauseThread() { paused = true; }
+	    public void resumeThread() { paused = false; }
+    public void run(){
+	for(int i=0;i<10;i++){
+		try{
+			while (paused) {
+                Thread.sleep(100); // wait until resumed
+            }
+			if(Thread.currentThread().getName().equals("Youtube")){
+				System.out.println(" "+Thread.currentThread().getName()+" :: "+i);
+			}
+			if(Thread.currentThread().getName().equals("Tab2")){
+				System.out.println(" "+Thread.currentThread().getName()+" :: "+i);
+			}
+			Thread.sleep(1000);
+		}
+              catch(Exception e){}
+	}
+    }
+}
+
+
+class Demo22{
+    public static void main(String args[]){
+     Chrome c=new Chrome();
+     Thread t1=new Thread(c);
+     Thread t2=new Thread(c);
+	
+	t1.setName("Youtube");
+      t2.setName("Tab2");
+      t1.start();t2.start();
+      for(int k=0;k<=15;k++){
+		try{
+		    System.out.println("K::"+k);
+                  Thread.sleep(1000);
+		    if(k==10)t1.pauseThread();
+                  if(k==13)t1.resumeThread();
+		}
+		catch(Exception e){}
+	}
+
+    }
+}

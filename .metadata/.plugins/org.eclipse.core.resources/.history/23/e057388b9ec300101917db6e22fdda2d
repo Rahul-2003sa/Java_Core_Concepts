@@ -1,0 +1,46 @@
+package com.example.demo.service;
+
+import com.example.demo.model.AuditLog;
+import com.example.demo.repository.AuditLogRepository;
+import com.example.demo.repository.Userrepository;
+// ... (other imports)
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class AuditLogService {
+
+    private final AuditLogRepository auditLogRepository;
+    private final Userrepository userRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    // ... (logAction and getAuditLogs methods remain unchanged)
+
+    // --- Retrieval for Navbar Recent Logs ---
+
+    /**
+     * Fetches the most recent 'limit' number of audit logs for the navbar display.
+     */
+    public List<Map<String, Object>> getRecentAuditLogs(Long userId, String role, int limit) {
+        List<AuditLog> recentLogs;
+
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            // ✅ USING FIXED QUERY: Admin sees all recent logs
+            recentLogs = auditLogRepository.findRecentLogsLimit(limit);
+        } else {
+            // ✅ USING FIXED QUERY: Engineer/Auditor sees their own recent logs
+            recentLogs = auditLogRepository.findRecentLogsByUserIdLimit(userId, limit);
+        }
+
+        // Convert and enrich for frontend
+        return mapLogsToFrontend(recentLogs);
+    }
+
+    // ... (Helper Methods remain unchanged)
+}

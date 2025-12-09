@@ -1,0 +1,44 @@
+package com.example.demo.Controller;
+
+import com.example.demo.service.AuditLogService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/audit")
+@RequiredArgsConstructor
+public class AuditLogController {
+
+    private final AuditLogService auditLogService;
+    
+    // 💡 Best Practice: Define constants at the class level
+    private final int NAVBAR_LOG_LIMIT = 10; 
+
+    /**
+     * NEW Endpoint for the Navbar Recent Activity Feed.
+     * Returns a limited number of the most recent logs (10).
+     */
+    @GetMapping("/logs/recent")
+    public List<Map<String, Object>> getRecentAuditLogs(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader("X-User-Role") String role
+    ) {
+        // Removed local variable definition, using class constant
+        return auditLogService.getRecentAuditLogs(userId, role, NAVBAR_LOG_LIMIT);
+    }
+
+    /**
+     * Endpoint for the FULL Audit Log Table/Page.
+     */
+    @GetMapping("/logs")
+    public List<Map<String, Object>> getAuditLogs(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader("X-User-Role") String role,
+            @RequestParam(required = false) String search
+    ) {
+        return auditLogService.getAuditLogs(userId, role, search);
+    }
+}

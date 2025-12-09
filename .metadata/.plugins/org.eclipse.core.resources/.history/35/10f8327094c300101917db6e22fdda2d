@@ -1,0 +1,42 @@
+package com.example.demo.Controller;
+
+import com.example.demo.service.AuditLogService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/audit")
+@RequiredArgsConstructor
+public class AuditLogController {
+
+    private final AuditLogService auditLogService;
+    private final int NAVBAR_LOG_LIMIT = 10; // We'll show the top 10 recent logs in the navbar
+
+    /**
+     * Endpoint for the FULL Audit Log Table/Page.
+     * Access control is handled in the service based on X-User-Role.
+     */
+    @GetMapping("/logs")
+    public List<Map<String, Object>> getAuditLogs(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader("X-User-Role") String role,
+            @RequestParam(required = false) String search
+    ) {
+        return auditLogService.getAuditLogs(userId, role, search);
+    }
+    
+    /**
+     * NEW Endpoint for the Navbar Recent Activity Feed.
+     * Returns a limited number of the most recent logs.
+     */
+    @GetMapping("/logs/recent")
+    public List<Map<String, Object>> getRecentAuditLogs(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader("X-User-Role") String role
+    ) {
+        return auditLogService.getRecentAuditLogs(userId, role, NAVBAR_LOG_LIMIT);
+    }
+}

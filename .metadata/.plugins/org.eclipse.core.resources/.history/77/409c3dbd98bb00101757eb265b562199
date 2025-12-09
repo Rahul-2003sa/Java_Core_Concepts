@@ -1,0 +1,55 @@
+package com.example.demo.Controller;
+
+import com.example.demo.dto.DevicesResponse;
+import com.example.demo.model.Device;
+import com.example.demo.service.DeviceService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize; // Make sure this is imported
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@CrossOrigin("http://localhost:5173")
+@RequestMapping("/api/dashboard")
+@RequiredArgsConstructor
+public class DeviceController {
+
+    private final DeviceService deviceService;
+
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER')") // ✅ FIXED: hasRole -> hasAuthority
+    @PostMapping("/devices/AddDevices")
+    public ResponseEntity<?> addDevice(@RequestBody DevicesResponse request) {
+        return deviceService.addDevice(request);
+    }
+
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/devices/AllDevices")
+    public ResponseEntity<List<Device>> getAllDevices() {
+        return deviceService.getAllDevices();
+    }
+
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER','AUDITOR')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/devices/{Id}")
+    public ResponseEntity<?> getDeviceById(@PathVariable String Id) {
+        return deviceService.getDeviceById(Id);
+    }
+
+    @PreAuthorize("hasAuthority('ADMIN')") // ✅ FIXED: hasRole -> hasAuthority
+    @PutMapping("/device/update/{Id}")
+    public ResponseEntity<?> updateDevice(@PathVariable String Id, @RequestBody DevicesResponse request) {
+        return deviceService.updateDevice(Id, request);
+    }
+    
+    @PreAuthorize("hasAnyAuthority('ADMIN','ENGINEER')") // ✅ FIXED: hasRole -> hasAuthority
+    @GetMapping("/devices/{deviceId}/licenses")
+    public ResponseEntity<?> getLicensesForDevice(@PathVariable String deviceId) {
+        try {
+            // This should return licenses assignable to this device
+            return deviceService.getLicensesForDevice(deviceId);
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Error fetching licenses: " + e.getMessage());
+        }
+    }
+
+}

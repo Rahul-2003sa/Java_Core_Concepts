@@ -1,0 +1,19 @@
+package com.example.demo.repository;
+
+import com.example.demo.model.AuditLog;
+
+import org.springframework.boot.autoconfigure.data.web.SpringDataWebProperties.Sort;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+
+public interface AuditLogRepository extends JpaRepository<AuditLog, Integer> {
+
+    /**
+     * Finds the top 'limit' logs ordered by timestamp in descending order (most recent first).
+     * Used for Admins (who see all logs) in the navbar feed.
+     */
+	// CORRECT: Spring knows 'limit' is the number for TOP/FIRST/LIMIT
+	List<AuditLog> findTopByOrderByTimestampDesc(int limit); 
+	// OR (using Spring's default syntax for TopN)
+	List<AuditLog> findTopBy(int limit, Sort sort); // Less common, but sometimes clearer
+}

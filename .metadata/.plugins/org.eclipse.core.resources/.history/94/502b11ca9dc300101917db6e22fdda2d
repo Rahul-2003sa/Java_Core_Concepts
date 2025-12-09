@@ -1,0 +1,175 @@
+package com.example.demo.service;
+
+import com.example.demo.model.AuditLog;
+import com.example.demo.repository.AuditLogRepository;
+import com.example.demo.repository.Userrepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class AuditLogService {
+
+    private final AuditLogRepository auditLogRepository;
+    private final Userrepository userRepository;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    // --- Logging ---
+
+    /**
+     * Logs an action performed by a user (CREATE, UPDATE, DELETE, ASSIGN, etc.)
+     */
+    public void logAction(Long userId, String entityType, String entityId, String action, Object detailsObj) {
+        try {
+            String detailsJson = detailsObj != null ? objectMapper.writeValueAsString(detailsObj) : null;
+
+            AuditLog log = AuditLog.builder()
+                    .userId(userId)
+                    .entityType(entityType)
+                    .entityId(entityId)
+                    .action(action)
+                    .details(detailsJson)
+                    .timestamp(LocalDateTime.now())
+                    .build();
+
+            auditLogRepository.save(log);
+        } catch (Exception e) {
+            System.err.println("❌ Failed to log audit action: " + e.getMessage());
+        }
+    }
+
+    // --- Retrieval for Full Audit Page ---
+
+    /**
+     * Fetch all audit logs for the full table view.
+     * Admins see all logs. Engineers/Auditors see only their own logs.
+     */
+    public List<Map<String, Object>> getAuditLogs(Long userId, String role, String search) {
+        List<AuditLog> logs;
+
+        // Fetch logs (Admin vs. Engineer scope)
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            // Admin: Fetch all logs, sorted by timestamp descending
+            logs = auditLogRepository.findAll(Sort.by(Sort.Direction.DESC, "timestamp"));
+        } else {
+            // Engineer/Auditor: Fetch only their own logs, sorted by timestamp descending
+            logs = auditLogRepository.findAll(Sort.by(Sort.Direction.DESC, "timestamp"))
+                    .stream()
+                    .filter(log -> Objects.equals(log.getUserId(), userId))
+                    .collect(Collectors.toList());
+        }
+
+        // Optional search filter by entity ID (case-insensitive)
+        if (search != null && !search.trim().isEmpty()) {
+            String lowerSearch = search.trim().toLowerCase();
+            logs = logs.stream()
+                    .filter(log -> log.getEntityId() != null && log.getEntityId().toLowerCase().contains(lowerSearch))
+                    .collect(Collectors.toList());
+        }
+
+        // Convert and enrich for frontend
+        return mapLogsToFrontend(logs);
+    }
+
+    // --- Retrieval for Navbar Recent Logs ---
+
+    /**
+     * Fetches the most recent 'limit' number of audit logs for the navbar display.
+     * Admins see all recent logs. Engineers/Auditors see only their own recent logs.
+     */
+    public List<Map<String, Object>> getRecentAuditLogs(Long userId, String role, int limit) {
+        List<AuditLog> recentLogs;
+
+        if ("ADMIN".equalsIgnoreCase(role)) {
+            // Admin: Use the dedicated repository method to get top N from all
+            recentLogs = auditLogRepository.findTopByOrderByTimestampDesc(limit);
+        } else {
+            // Engineer/Auditor: Use dedicated repository method to get top N by userId
+            recentLogs = auditLogRepository.findTopByUserIdOrderByTimestampDesc(userId, limit);
+        }
+
+        // Convert and enrich for frontend
+        return mapLogsToFrontend(recentLogs);
+    }
+
+    // --- Helper Methods ---
+
+    /**
+     * Converts a list of AuditLog entities into a frontend-friendly Map list.
+     */
+    private List<Map<String, Object>> mapLogsToFrontend(List<AuditLog> logs) {
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (AuditLog log : logs) {
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("id", log.getLogId());
+            entry.put("entityType", log.getEntityType());
+            entry.put("entityId", log.getEntityId());
+            entry.put("action", log.getAction());
+            entry.put("timestamp", log.getTimestamp());
+
+            // Fetch performer email
+            String performedBy = userRepository.findById(Math.toIntExact(log.getUserId()))
+                    .map(user -> user.getEmail())
+                    .orElse("Unknown User");
+            
+            entry.put("performedBy", performedBy);
+
+            // Parse and compute status/details
+            entry.put("status", computeStatus(log));
+            
+            // Add a condensed summary for the navbar dropdown display
+            entry.put("summary", generateSummary(log, performedBy)); 
+
+            result.add(entry);
+        }
+        return result;
+    }
+
+    /**
+     * Compute status/context dynamically from details JSON.
+     */
+    private String computeStatus(AuditLog log) {
+        try {
+            if (log.getDetails() == null) return "N/A";
+
+            JsonNode json = objectMapper.readTree(log.getDetails());
+            if ("ASSIGN".equalsIgnoreCase(log.getAction()) && json.has("validTo")) {
+                String validToStr = json.get("validTo").asText();
+                if (validToStr != null) {
+                    LocalDateTime validTo = LocalDateTime.parse(validToStr);
+                    if (validTo.isBefore(LocalDateTime.now())) {
+                        return "Expired at time of assignment";
+                    }
+                }
+                return "Assigned successfully";
+            }
+            if ("UPDATE".equalsIgnoreCase(log.getAction())) {
+                 return "Fields changed";
+            }
+        } catch (Exception e) {
+            return "Details Unreadable";
+        }
+        return "OK";
+    }
+    
+    /**
+     * Generates a readable summary for the navbar dropdown display.
+     */
+    private String generateSummary(AuditLog log, String performedByEmail) {
+        // Example: "john.doe CREATED LICENSE L-1002"
+        String username = performedByEmail.substring(0, performedByEmail.indexOf('@')); 
+        return String.format("**%s** %s **%s** (%s)", 
+            username,
+            log.getAction(), 
+            log.getEntityType(),
+            log.getEntityId()
+        );
+    }
+}

@@ -1,0 +1,25 @@
+package com.example.demo.repository;
+
+import com.example.demo.model.AuditLog;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+
+public interface AuditLogRepository extends JpaRepository<AuditLog, Integer> {
+
+    /**
+     * FIX: Using a Native SQL Query to explicitly handle the dynamic LIMIT clause.
+     * This avoids conflicts with Spring Data JPA's method name parsing.
+     * Use nativeQuery = true and the entity table name ("audit_log").
+     */
+    @Query(value = "SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT :limit", nativeQuery = true)
+    List<AuditLog> findRecentLogsLimit(@Param("limit") int limit);
+
+    /**
+     * Finds the top 'limit' logs for a specific user ID.
+     * We'll also convert this to a native query for consistency and robustness.
+     */
+    @Query(value = "SELECT * FROM audit_log WHERE user_id = :userId ORDER BY timestamp DESC LIMIT :limit", nativeQuery = true)
+    List<AuditLog> findRecentLogsByUserIdLimit(@Param("userId") Long userId, @Param("limit") int limit);
+}
